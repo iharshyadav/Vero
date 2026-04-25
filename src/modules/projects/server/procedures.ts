@@ -41,9 +41,6 @@ export const projectRouter = createTRPCRouter({
             orderBy : {
                 updatedAt : "desc"
             },
-            // include : {
-            //     fragment : true,
-            // }
         })
 
         return projects;
