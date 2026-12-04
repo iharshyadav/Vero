@@ -1,145 +1,128 @@
-import { useClerk } from "@clerk/nextjs";
-import { z } from "zod";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import TextareaAutosize from "react-textarea-autosize";
-import { ArrowUpIcon, Loader2Icon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+import { PromptComposer } from "@/components/prompt-composer";
 import { useTRPC } from "@/trpc/client";
-import { Button } from "@/components/ui/button";
-import { Form, FormField } from "@/components/ui/form";
+import { useUsage } from "@/modules/usage/ui/credits-indicator";
+
 import { PROJECT_TEMPLATES } from "../../constants";
 
-const formSchema = z.object({
-  value: z
-    .string()
-    .min(1, { message: "Value is required" })
-    .max(10000, { message: "Value is too long" }),
-});
+const DRAFT_KEY = "vero:draft";
 
-export const ProjectForm = () => {
+export function ProjectForm() {
   const router = useRouter();
   const trpc = useTRPC();
-    const clerk = useClerk();
+  const clerk = useClerk();
+  const { isSignedIn } = useAuth();
   const queryClient = useQueryClient();
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      value: "",
-    },
-  });
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [value, setValue] = useState("");
+  const { data: usage } = useUsage();
+
+  // Restore a prompt typed before signing in.
+  useEffect(() => {
+    const draft = window.localStorage.getItem(DRAFT_KEY);
+    if (draft) setValue(draft);
+  }, []);
+
+  useEffect(() => {
+    if (value) window.localStorage.setItem(DRAFT_KEY, value);
+    else window.localStorage.removeItem(DRAFT_KEY);
+  }, [value]);
 
   const createProject = useMutation(
     trpc.projects.create.mutationOptions({
-      onSuccess: (data) => {
-        queryClient.invalidateQueries(trpc.projects.getMany.queryOptions());
-        // queryClient.invalidateQueries(trpc.usage.status.queryOptions());
-        router.push(`/projects/${data.id}`);
+      onSuccess: (project) => {
+        setValue("");
+        window.localStorage.removeItem(DRAFT_KEY);
+        queryClient.invalidateQueries(trpc.projects.getMany.queryFilter());
+        queryClient.invalidateQueries(trpc.usage.status.queryFilter());
+        router.push(`/projects/${project.id}`);
       },
       onError: (error) => {
-        toast.error(error.message);
         if (error.data?.code === "UNAUTHORIZED") {
-            clerk.openSignIn();
+          clerk.openSignIn();
+          return;
         }
         if (error.data?.code === "TOO_MANY_REQUESTS") {
-          router.push("/pricing");
+          toast.error(error.message, {
+            action: { label: "See plans", onClick: () => router.push("/pricing") },
+          });
+          return;
         }
+        toast.error(error.message);
       },
     })
   );
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    await createProject.mutateAsync({
-      value: values.value,
+  const submit = () => {
+    if (!isSignedIn) {
+      clerk.openSignIn();
+      return;
+    }
+    createProject.mutate({ value: value.trim() });
+  };
+
+  const pickTemplate = (prompt: string) => {
+    setValue(prompt);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(prompt.length, prompt.length);
     });
   };
 
-  const onSelect = (value: string) => {
-    form.setValue("value", value, {
-      shouldDirty: true,
-      shouldValidate: true,
-      shouldTouch: true,
-    });
-  };
-
-  const [isFocused, setIsFocused] = useState(false);
-  const isPending = createProject.isPending;
-  const isButtonDisable = isPending || !form.formState.isValid;
+  const outOfCredits = usage?.remaining === 0;
 
   return (
-    <Form {...form}>
-      <section className="space-y-6">
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className={cn(
-            "relative border p-4 pt-1 rounded-xl bg-sidebar dark:bg-sidebar transition-all",
-            isFocused && "shadow-xs"
-          )}
-        >
-          <FormField
-            control={form.control}
-            name="value"
-            render={({ field }) => (
-              <TextareaAutosize
-                disabled={isPending}
-                {...field}
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-                minRows={2}
-                maxRows={8}
-                className="pt-4 resize-none border-none w-full outline-none bg-transparent"
-                placeholder="What do you want to build?"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    form.handleSubmit(onSubmit)(e);
-                  }
-                }}
-              />
-            )}
-          />
+    <div className="space-y-5">
+      <PromptComposer
+        ref={textareaRef}
+        label="Describe the app you want to build"
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        pending={createProject.isPending}
+        disabled={outOfCredits}
+        minRows={3}
+        placeholder="A booking page for a dog-walking business, with a calendar, a price calculator and a contact form…"
+        footer={
+          !isSignedIn ? (
+            "Sign in to build. Your prompt is kept."
+          ) : outOfCredits ? (
+            <span className="text-danger">
+              You&apos;re out of credits.{" "}
+              <Link href="/pricing" className="underline underline-offset-2">
+                See plans
+              </Link>
+            </span>
+          ) : usage ? (
+            `Uses 1 credit. ${usage.remaining} left.`
+          ) : (
+            "Enter to send, Shift+Enter for a new line"
+          )
+        }
+      />
 
-          <div className="flex gap-x-2 items-end justify-between pt-2">
-            <div className="text-[10px] text-muted-foreground font-mono">
-              <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                <span>&#8984;</span>Enter
-              </kbd>
-              &nbsp;to submit
-            </div>
-            <Button
-              disabled={isButtonDisable}
-              className={cn(
-                "size-8 rounded-full",
-                isButtonDisable && "bg-muted-foreground border"
-              )}
-            >
-              {isPending ? (
-                <Loader2Icon className="size-4 animate-spin" />
-              ) : (
-                <ArrowUpIcon />
-              )}
-            </Button>
-          </div>
-        </form>
-
-        <div className="flex-wrap justify-center gap-2 hidden md:flex max-w-3xl">
-          {PROJECT_TEMPLATES.map((template) => (
-            <Button
-              key={template.title}
-              variant="outline"
-              size="sm"
-              className="bg-white dark:bg-sidebar"
-              onClick={() => onSelect(template.prompt)}
-            >
-              {template.emoji} {template.title}
-            </Button>
-          ))}
-        </div>
-      </section>
-    </Form>
+      <div className="flex flex-wrap gap-2" aria-label="Starter prompts">
+        {PROJECT_TEMPLATES.map((template) => (
+          <button
+            key={template.title}
+            type="button"
+            onClick={() => pickTemplate(template.prompt)}
+            className="rounded-full border bg-sheet/70 px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:border-cobalt/50 hover:text-ink"
+          >
+            {template.title}
+          </button>
+        ))}
+      </div>
+    </div>
   );
-};
+}

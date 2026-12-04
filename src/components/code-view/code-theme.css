@@ -2,14 +2,15 @@
 
 code[class*='language-'],
 pre[class*='language-'] {
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Mono',
+  font-family: var(--font-jetbrains), 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Mono',
     'Droid Sans Mono', 'Source Code Pro', monospace;
   text-align: left;
   white-space: pre;
   word-spacing: normal;
   word-break: normal;
   word-wrap: normal;
-  line-height: 1.5;
+  line-height: inherit;
+  font-size: inherit;
   tab-size: 4;
   hyphens: none;
 }

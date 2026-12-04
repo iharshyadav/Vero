@@ -1,50 +1,42 @@
 export const PROJECT_TEMPLATES = [
   {
-    emoji: "🎬",
-    title: "Build a Netflix clone",
+    title: "Admin dashboard",
     prompt:
-      "Build a Netflix-style homepage with a hero banner (use a nice, dark-mode compatible gradient here), movie sections, responsive cards, and a modal for viewing details using mock data and local state. Use dark mode.",
+      "Create an admin dashboard with a collapsible sidebar, four stat cards, a revenue chart drawn with SVG, and a customers table with search, status filter and pagination using local state. Keep the visual grouping clear and the layout balanced.",
   },
   {
-    emoji: "📦",
-    title: "Build an admin dashboard",
+    title: "Kanban board",
     prompt:
-      "Create an admin dashboard with a sidebar, stat cards, a chart placeholder, and a basic table with filter and pagination using local state. Use clear visual grouping and balance in your design for a modern, professional look.",
+      "Build a kanban board with To do, In progress and Done columns. Use @dnd-kit/core for drag and drop between columns, and let me add, edit and delete cards with local state. Use consistent column widths and clear drop targets.",
   },
   {
-    emoji: "📋",
-    title: "Build a kanban board",
+    title: "Online store",
     prompt:
-      "Build a kanban board with drag-and-drop using react-beautiful-dnd and support for adding and removing tasks with local state. Use consistent spacing, column widths, and hover effects for a polished UI.",
+      "Build a store page with category filters, a sortable product grid and a cart drawer where I can change quantities and remove items, all with local state. Focus on clear typography, spacing and button states.",
   },
   {
-    emoji: "🗂️",
-    title: "Build a file manager",
+    title: "Streaming homepage",
     prompt:
-      "Build a file manager with folder list, file grid, and options to rename or delete items using mock data and local state. Focus on spacing, clear icons, and visual distinction between folders and files.",
+      "Build a dark-mode streaming homepage with a hero banner using a rich gradient, horizontally scrolling rows of titles, and a details modal with a play button, using mock data and local state.",
   },
   {
-    emoji: "📺",
-    title: "Build a YouTube clone",
+    title: "Rental listings",
     prompt:
-      "Build a YouTube-style homepage with mock video thumbnails, a category sidebar, and a modal preview with title and description using local state. Ensure clean alignment and a well-organized grid layout.",
+      "Build a holiday rental listings page with a filter sidebar (price range, guests, amenities), a responsive grid of listing cards, and a details modal with a booking summary, using mock data and local state.",
   },
   {
-    emoji: "🛍️",
-    title: "Build a store page",
+    title: "Music player",
     prompt:
-      "Build a store page with category filters, a product grid, and local cart logic to add and remove items. Focus on clear typography, spacing, and button states for a great e-commerce UI.",
+      "Build a music player with a playlist sidebar, an album view with a track list, and a fixed playback bar with play/pause, next, previous, seek and volume, managed with local state. Use dark mode.",
   },
   {
-    emoji: "🏡",
-    title: "Build an Airbnb clone",
+    title: "SaaS landing page",
     prompt:
-      "Build an Airbnb-style listings grid with mock data, filter sidebar, and a modal with property details using local state. Use card spacing, soft shadows, and clean layout for a welcoming design.",
+      "Build a landing page for a time-tracking app: hero with product screenshot placeholder, feature sections, a three-tier pricing table with a monthly/yearly toggle, testimonials and an FAQ accordion.",
   },
   {
-    emoji: "🎵",
-    title: "Build a Spotify clone",
+    title: "Personal finance tracker",
     prompt:
-      "Build a Spotify-style music player with a sidebar for playlists, a main area for song details, and playback controls. Use local state for managing playback and song selection. Prioritize layout balance and intuitive control placement for a smooth user experience. Use dark mode.",
-  }
+      "Build a personal finance tracker where I can add income and expenses with categories, see a monthly summary with an SVG donut chart, and filter transactions. Persist data in localStorage.",
+  },
 ] as const;

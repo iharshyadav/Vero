@@ -55,3 +55,25 @@ model Fragment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Generation credits, one row per user. `points` are credits remaining in the
+// current window; the window restarts once `expire` has passed.
+model Usage {
+  key    String    @id
+  points Int
+  expire DateTime?
+}
+
+
+// A user's Razorpay subscription to Vero Pro. One row per user; a new
+// checkout replaces the previous subscription id.
+model Subscription {
+  userId                 String    @id
+  razorpaySubscriptionId String    @unique
+  status                 String
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean   @default(false)
+  lastPaymentId          String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+}

@@ -1,79 +1,92 @@
-import { inngest } from "@/inngest/client";
-import { prisma } from "@/lib/prisma";
-import { protectedProcedure, createTRPCRouter } from "@/trpc/init";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { inngest } from "@/inngest/client";
+import type { CodeAgentEventData } from "@/inngest/function";
+import { prisma } from "@/lib/prisma";
+import { consumeCredits, refundCredits } from "@/lib/usage";
+import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 
 export const messageRouter = createTRPCRouter({
-    getMany : protectedProcedure
+  getMany: protectedProcedure
     .input(
       z.object({
-          projectId : z.string().min(1,{ message : "Project ID is required"})
+        projectId: z.string().min(1, { message: "Project ID is required" }),
       })
     )
-    .query(async ({input , ctx}) => {
-        const messages = await prisma.message.findMany({
-            where : {
-              projectId : input.projectId,
-              project : {
-                userId : ctx.auth.userId,
-              }
-            },
-            include : {
-              fragment : true
-            },
-              orderBy : {
-                updatedAt : "asc"
-            }
-        })
-
-        return messages;
+    .query(async ({ input, ctx }) => {
+      return prisma.message.findMany({
+        where: {
+          projectId: input.projectId,
+          project: { userId: ctx.auth.userId },
+        },
+        include: { fragment: true },
+        orderBy: { createdAt: "asc" },
+      });
     }),
-    
-    create: protectedProcedure
+
+  create: protectedProcedure
     .input(
       z.object({
         value: z
           .string()
-          .min(1, { message: "value is mandatory" })
-          .max(10000, { message: "The value is too long" }),
-          projectId : z.string().min(1,{ message : "Project ID is required"})
+          .trim()
+          .min(1, { message: "Describe the change you want" })
+          .max(10000, { message: "The prompt is too long" }),
+        projectId: z.string().min(1, { message: "Project ID is required" }),
       })
     )
     .mutation(async ({ input, ctx }) => {
+      const userId = ctx.auth.userId;
 
-      const existingProject = await prisma.project.findUnique({
-        where: {
-          id: input.projectId,
-          userId: ctx.auth.userId,
+      const project = await prisma.project.findUnique({
+        where: { id: input.projectId, userId },
+        include: {
+          messages: { orderBy: { createdAt: "desc" }, take: 1 },
         },
       });
 
-      if (!existingProject) {
+      if (!project) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+      }
+
+      if (project.messages[0]?.role === "USER") {
         throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Project not found",
+          code: "CONFLICT",
+          message: "Vero is still working on your last request.",
         });
       }
 
-       const createdMessages = await prisma.message.create({
-            data : {
-                projectId : existingProject.id,
-                content : input.value,
-                role : "USER",
-                type : "RESULT"
-            },
+      await consumeCredits(userId);
+
+      try {
+        const message = await prisma.message.create({
+          data: {
+            projectId: project.id,
+            content: input.value,
+            role: "USER",
+            type: "RESULT",
+          },
         });
 
-    await inngest.send({
-        name : "code-agent/run",
-        data : {
-            value : input.value,
-            projectId : input.projectId
-        }
-    })
-    
-    return createdMessages;
-    })  
-})
+        await prisma.project.update({
+          where: { id: project.id },
+          data: { updatedAt: new Date() },
+        });
+
+        await inngest.send({
+          name: "code-agent/run",
+          data: {
+            value: input.value,
+            projectId: project.id,
+            userId,
+          } satisfies CodeAgentEventData,
+        });
+
+        return message;
+      } catch (error) {
+        await refundCredits(userId);
+        throw error;
+      }
+    }),
+});

@@ -34,7 +34,7 @@ Vero is an innovative AI-powered web development platform that enables users to 
 - **API**: tRPC for type-safe API calls
 - **Database**: PostgreSQL with Prisma ORM
 - **Authentication**: Clerk
-- **AI Integration**: OpenAI GPT models via GitHub AI
+- **AI Integration**: Vercel AI Gateway (or GitHub Models) through Inngest AgentKit
 - **Background Jobs**: Inngest for workflow orchestration
 - **Code Execution**: E2B sandboxed environments
 
@@ -100,7 +100,7 @@ vero/
 
 3. **Environment setup**
    ```bash
-   cp .env.example .env
+   cp .env.example .env   # then fill in the values
    ```
    
    Configure your `.env` file with:
@@ -125,13 +125,13 @@ vero/
 
 4. **Database setup**
    ```bash
-   pnpm prisma generate
-   pnpm prisma db push
+   pnpm prisma migrate deploy
    ```
 
-5. **Start development server**
+5. **Start the app and the Inngest dev server** (two terminals)
    ```bash
    pnpm dev
+   pnpm inngest-dev
    ```
 
 6. **Open your browser**
@@ -161,6 +161,7 @@ The application uses three main models:
 - **Project**: Stores project information and metadata
 - **Message**: Conversation history between user and AI
 - **Fragment**: Code snippets and generated files with sandbox URLs
+- **Usage**: Monthly generation credits per user (10 free, 100 on Pro)
 
 ## 🔧 Scripts
 

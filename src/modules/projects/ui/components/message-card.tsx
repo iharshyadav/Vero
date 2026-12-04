@@ -1,140 +1,112 @@
-import { Card } from "@/components/ui/card";
-import { Fragment, MessageRole, MessageType } from "@/generated/prisma";
+import { format } from "date-fns";
+import { AlertCircleIcon, AppWindowIcon } from "lucide-react";
+
+import { LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
-import { ChevronRightIcon, Code2Icon } from "lucide-react";
-import Image from "next/image";
-import { FC } from "react";
-import {format} from "date-fns";
 
+import type { ProjectFragment, ProjectMessage } from "../../types";
 
-interface UserMessageProps {
-    content: string
+function UserMessage({ content }: { content: string }) {
+  return (
+    <div className="flex justify-end">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-cobalt-soft px-4 py-2.5 text-[14.5px] leading-relaxed text-ink">
+        {content}
+      </div>
+    </div>
+  );
 }
 
-const UserMessage = ({content}: UserMessageProps) => {
-    return (
-        <div className="flex justify-end pb-4 pr-2 pl-10">
-            <Card className="rounded-lg bg-muted p-3 shadow-none border-none max-w-[80%] break-words">
-                {content}
-            </Card>
-        </div>
-    )
-}
-
-interface FragmentProps {
-    fragment: Fragment;
-    isActiveFragment: boolean;
-    onFragmentClick: (fragment: Fragment) => void;
-}
-
-const FragmentCard = ({fragment, isActiveFragment, onFragmentClick}: FragmentProps) => {
-    return (
-        <button 
+function BuildButton({
+  fragment,
+  version,
+  active,
+  onSelect,
+}: {
+  fragment: ProjectFragment;
+  version: number;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={active}
+      className={cn(
+        "flex w-full max-w-sm items-center gap-3 rounded-lg border bg-sheet px-3 py-2.5 text-left transition-colors hover:border-cobalt/60",
+        active && "border-cobalt ring-1 ring-cobalt"
+      )}
+    >
+      <span
         className={cn(
-            "flex items-start text-start gap-2 border rounded-lg bg-muted w-fit p-3 hover:bg-secondary transition-colors",
-            isActiveFragment && "bg-primary text-primary-foreground border-primary hover:bg-primary",
+          "flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground",
+          active && "bg-cobalt text-primary-foreground"
         )}
-        onClick={() => onFragmentClick(fragment)}
+      >
+        <AppWindowIcon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{fragment.title}</span>
+        <span className="block text-xs text-muted-foreground">
+          Version {version}
+          {active ? ", showing now" : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export function AssistantHeader({ time }: { time?: Date }) {
+  return (
+    <div className="mb-2 flex items-center gap-2">
+      <LogoMark className="size-5" />
+      <span className="text-sm font-semibold">Vero</span>
+      {time && (
+        <time
+          dateTime={time.toISOString()}
+          className="text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
         >
-            <Code2Icon className="size-4 mt-0.5"/>
-            <div className="flex flex-col flex-1">
-                <span className="text-sm font-medium line-clamp-1">
-                    {fragment.title}
-                </span>
-                <span className="text-sm">Preview</span>
-            </div>
-            <div className="flex items-center justify-center mt-9.5">
-                <ChevronRightIcon className="size-4"/>
-            </div>
-        </button>
-    )
+          {format(time, "HH:mm, MMM d")}
+        </time>
+      )}
+    </div>
+  );
 }
-
-interface AssistantMessageProps {
-    content: string;
-    fragment: Fragment | null;
-    createdAt: Date;
-    isActiveFragment: boolean;
-    onFragmentClick: (fragment: Fragment) => void;
-    type: MessageType;
-}
-
-const AssistantMessage = ({
-    content,
-    fragment,
-    createdAt,
-    isActiveFragment,
-    onFragmentClick,
-    type
-}: AssistantMessageProps ) => {
-    return (
-        <div className={cn(
-            "flex flex-col group px-2 pb-4",
-            type === "ERROR" && "text-red-700 dark:text-red-500",
-        )}>
-            <div className="flex items-center gap-2 pl-2 mb-2">
-                <Image
-                 src="/logo.svg"
-                 alt="AI Coder"
-                 width={18}
-                 height={18}
-                 className="shrink-0"
-                />
-                <span className="text-sm font-medium">Agents Coding</span>
-                <span className="text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                    {format (createdAt, "HH:mm 'on' MMM dd, yyyy")}
-                </span>
-            </div>
-
-            <div className="pl-8.5 flex flex-col gap-y-4">
-                <span>{content}</span>
-                {fragment && type === "RESULT" && (
-                    <FragmentCard
-                        fragment={fragment}
-                        isActiveFragment={isActiveFragment}
-                        onFragmentClick={onFragmentClick}
-                    />
-                )}
-            </div>
-        </div>
-    )
-}
-
 
 interface MessageCardProps {
-    content: string;
-    role: MessageRole;
-    fragment: Fragment | null;
-    createdAt: Date;
-    isActiveFragment: boolean;
-    onFragmentClick: (fragment: Fragment) => void;
-    type: MessageType;
-}
-export const MessageCard: FC<MessageCardProps> = ({ content,
-    role,
-    fragment,
-    createdAt,
-    isActiveFragment,
-    onFragmentClick,
-    type}) => {
-
-  if(role === "ASSISTANT") {
-        return (
-            <AssistantMessage
-                content={content}
-                fragment={fragment}
-                createdAt={createdAt}
-                isActiveFragment={isActiveFragment}
-                onFragmentClick={onFragmentClick}
-                type={type}
-            />
-        )
-    }
-
-    return (
-        <UserMessage 
-            content={content}        
-        />
-    )
+  message: ProjectMessage;
+  version: number | null;
+  isActive: boolean;
+  onSelectFragment: (fragmentId: string) => void;
 }
 
+export function MessageCard({ message, version, isActive, onSelectFragment }: MessageCardProps) {
+  if (message.role === "USER") return <UserMessage content={message.content} />;
+
+  const isError = message.type === "ERROR";
+
+  return (
+    <div className="group">
+      <AssistantHeader time={message.createdAt} />
+      <div className="space-y-3 pl-7">
+        <p
+          className={cn(
+            "whitespace-pre-wrap text-[14.5px] leading-relaxed",
+            isError && "flex gap-2 text-danger"
+          )}
+        >
+          {isError && <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />}
+          {message.content}
+        </p>
+        {message.fragment && !isError && version !== null && (
+          <BuildButton
+            fragment={message.fragment}
+            version={version}
+            active={isActive}
+            onSelect={() => onSelectFragment(message.fragment!.id)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

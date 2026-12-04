@@ -1,136 +1,82 @@
-import { z } from "zod";
-import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { zodResolver } from "@hookform/resolvers/zod";
+"use client";
+
 import { useState } from "react";
-import TextareaAutosize from "react-textarea-autosize";
-import { ArrowUpIcon, Loader2Icon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { PromptComposer } from "@/components/prompt-composer";
 import { useTRPC } from "@/trpc/client";
-import { Button } from "@/components/ui/button";
-import { Form, FormField } from "@/components/ui/form";
-// import { Usage } from "./usage";
+import { useUsage } from "@/modules/usage/ui/credits-indicator";
 
-interface Props {
+export function MessageForm({
+  projectId,
+  isBuilding,
+}: {
   projectId: string;
-}
-
-const formSchema = z.object({
-  value: z
-    .string()
-    .min(1, { message: "Value is required" })
-    .max(10000, { message: "Value is too long" }),
-});
-
-export const MessageForm = ({ projectId }: Props) => {
+  isBuilding: boolean;
+}) {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  //   const {data: usage} = useQuery(trpc.usage.status.queryOptions());
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      value: "",
-    },
-  });
+  const [value, setValue] = useState("");
+  const { data: usage } = useUsage();
 
   const createMessage = useMutation(
     trpc.messages.create.mutationOptions({
       onSuccess: () => {
-        form.reset();
+        setValue("");
         queryClient.invalidateQueries(
-          trpc.messages.getMany.queryOptions({
-            projectId,
-          })
+          trpc.messages.getMany.queryFilter({ projectId })
         );
-        // queryClient.invalidateQueries(
-        //   trpc.usage.status.queryOptions()
-        // );
+        queryClient.invalidateQueries(trpc.usage.status.queryFilter());
       },
       onError: (error) => {
-        toast.error(error.message);
         if (error.data?.code === "TOO_MANY_REQUESTS") {
-          router.push("/pricing");
+          toast.error(error.message, {
+            action: { label: "See plans", onClick: () => router.push("/pricing") },
+          });
+          return;
         }
+        toast.error(error.message);
       },
     })
   );
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    await createMessage.mutateAsync({
-      value: values.value,
-      projectId,
-    });
-  };
-
-  const [isFocused, setIsFocused] = useState(false);
-  const isPending = createMessage.isPending;
-  const isButtonDisable = isPending || !form.formState.isValid;
-    const showUsage = false;
+  const outOfCredits = usage?.remaining === 0;
 
   return (
-    <Form {...form}>
-      {/* {showUsage && (
-        <Usage
-        points={usage.remainingPoints}
-        msBeforeNext={usage.msBeforeNext}
-        />
-      )} */}
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className={cn(
-          "relative border p-4 pt-1 rounded-xl bg-sidebar dark:bg-sidebar transition-all",
-          isFocused && "shadow-xs",
-          showUsage && "rounded-t-none"
-        )}
-      >
-        <FormField
-          control={form.control}
-          name="value"
-          render={({ field }) => (
-            <TextareaAutosize
-              disabled={isPending}
-              {...field}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-              minRows={2}
-              maxRows={8}
-              className="pt-4 resize-none border-none w-full outline-none bg-transparent"
-              placeholder="What do you like to build?"
-              onKeyDown={(e: any) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault();
-                  form.handleSubmit(onSubmit)(e);
-                }
-              }}
-            />
-          )}
-        />
-
-        <div className="flex gap-x-2 items-end justify-between pt-2">
-          <div className="text-[10px] text-muted-foreground font-mono">
-            <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-              <span>&#8984;</span>Enter
-            </kbd>
-            &nbsp;to submit
-          </div>
-          <Button
-            disabled={isButtonDisable}
-            className={cn(
-              "size-8 rounded-full",
-              isButtonDisable && "bg-muted-foreground border"
-            )}
-          >
-            {isPending ? (
-              <Loader2Icon className="size-4 animate-spin" />
-            ) : (
-              <ArrowUpIcon />
-            )}
-          </Button>
-        </div>
-      </form>
-    </Form>
+    <PromptComposer
+      label="Ask for a change"
+      value={value}
+      onChange={setValue}
+      onSubmit={() => createMessage.mutate({ projectId, value: value.trim() })}
+      pending={createMessage.isPending}
+      disabled={isBuilding || outOfCredits}
+      minRows={2}
+      maxRows={8}
+      placeholder={
+        isBuilding
+          ? "Vero is building. You can type your next change now."
+          : "Ask for a change, e.g. “make the header sticky and add a dark mode toggle”"
+      }
+      footer={
+        outOfCredits ? (
+          <span className="text-danger">
+            You&apos;re out of credits.{" "}
+            <Link href="/pricing" className="underline underline-offset-2">
+              See plans
+            </Link>
+          </span>
+        ) : isBuilding ? (
+          "Send becomes available when this build finishes."
+        ) : usage ? (
+          `Uses 1 credit. ${usage.remaining} left.`
+        ) : (
+          "Enter to send, Shift+Enter for a new line"
+        )
+      }
+    />
   );
-};
+}
